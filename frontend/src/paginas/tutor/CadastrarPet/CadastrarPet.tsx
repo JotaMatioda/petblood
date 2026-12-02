@@ -5,6 +5,7 @@ import { ArrowLeft, Info, Upload, ChevronDown, BriefcaseMedical, Heart, MapPin }
 import { cadastrarPet } from '../../../servicos/pets.ts'
 import { salvarDoador, geocodificarEndereco } from '../../../servicos/doadores.ts'
 import { getUsuario } from '../../../servicos/auth.ts'
+import api from '../../../servicos/api.ts'
 import Sidebar from '../../../componentes/Sidebar/Sidebar.tsx'
 
 const tiposSanguineos: { label: string; valor: string }[] = [
@@ -82,6 +83,12 @@ export default function CadastrarPet() {
       }
 
       const endereco = [rua, numero, bairro, cidade, estado, cep].filter(Boolean).join(', ')
+
+      // Salva telefone/endereço no perfil do tutor no banco
+      if (disponivelDoacao && (contato || endereco)) {
+        try { await api.put('/usuarios/perfil', { telefone: contato || undefined, endereco: endereco || undefined }) } catch { /* silencioso */ }
+      }
+
       if (disponivelDoacao && endereco.trim()) {
         const coords = await geocodificarEndereco(endereco)
         if (coords) {
@@ -102,8 +109,9 @@ export default function CadastrarPet() {
       }
 
       navigate('/meus-pets')
-    } catch {
-      setErro('Erro ao cadastrar pet. Tente novamente.')
+    } catch (err: any) {
+      const msg = err?.response?.data?.message ?? err?.response?.data ?? err?.message ?? 'Erro desconhecido'
+      setErro(`Erro ao cadastrar pet: ${msg}`)
     } finally {
       setCarregando(false)
     }
