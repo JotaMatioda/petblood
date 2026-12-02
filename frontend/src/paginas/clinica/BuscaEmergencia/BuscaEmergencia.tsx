@@ -150,7 +150,7 @@ async function buscarDoadoresAPI(centro: [number, number], _raio: number): Promi
         if (coords) {
           lat = coords[0]
           lng = coords[1]
-          dist = distanciaKm(centro, coords)
+          dist = distanciaKm(centro[0], centro[1], coords[0], coords[1])
           distLabel = `${dist.toFixed(1)} km`
         }
       }
