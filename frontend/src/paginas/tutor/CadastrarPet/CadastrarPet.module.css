@@ -489,9 +489,27 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 4px;
+  padding-top: 12px;
   border-top: 1px solid var(--borda);
   margin-top: 4px;
+}
+
+.doacaoEnderecoTitulo {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 -4px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.gridEndereco {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
 .toggle {

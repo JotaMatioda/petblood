@@ -30,7 +30,12 @@ export default function CadastrarPet() {
   const [fotoPreview, setFotoPreview] = useState<string | null>(null)
   const [fotoBase64, setFotoBase64] = useState<string | null>(null)
   const [disponivelDoacao, setDisponivelDoacao] = useState(false)
-  const [endereco, setEndereco] = useState('')
+  const [rua, setRua] = useState('')
+  const [numero, setNumero] = useState('')
+  const [bairro, setBairro] = useState('')
+  const [cidade, setCidade] = useState('')
+  const [estado, setEstado] = useState('')
+  const [cep, setCep] = useState('')
   const [contato, setContato] = useState('')
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
@@ -76,6 +81,7 @@ export default function CadastrarPet() {
         localStorage.setItem(`petblood_pet_foto_${pet.id}`, fotoBase64)
       }
 
+      const endereco = [rua, numero, bairro, cidade, estado, cep].filter(Boolean).join(', ')
       if (disponivelDoacao && endereco.trim()) {
         const coords = await geocodificarEndereco(endereco)
         if (coords) {
@@ -249,19 +255,40 @@ export default function CadastrarPet() {
 
                 {disponivelDoacao && (
                   <div className={styles.doacaoCampos}>
-                    <div className={styles.campo}>
-                      <label><MapPin size={13} style={{ display: 'inline', marginRight: 4 }} />Endereço (para cálculo de distância)</label>
-                      <input
-                        type="text"
-                        placeholder="Ex: Rua das Flores, 123, Pato Branco - PR"
-                        value={endereco}
-                        onChange={e => setEndereco(e.target.value)}
-                      />
+                    <p className={styles.doacaoEnderecoTitulo}>
+                      <MapPin size={13} style={{ display: 'inline', marginRight: 4 }} />
+                      Endereço (para cálculo de distância)
+                    </p>
+                    <div className={styles.gridEndereco}>
+                      <div className={`${styles.campo} ${styles.colSpan2}`}>
+                        <label>Rua / Avenida</label>
+                        <input type="text" placeholder="Ex: Rua das Flores" value={rua} onChange={e => setRua(e.target.value)} />
+                      </div>
+                      <div className={styles.campo}>
+                        <label>Número</label>
+                        <input type="text" placeholder="Ex: 123" value={numero} onChange={e => setNumero(e.target.value)} />
+                      </div>
+                      <div className={styles.campo}>
+                        <label>CEP</label>
+                        <input type="text" placeholder="Ex: 85501-000" value={cep} onChange={e => setCep(e.target.value)} />
+                      </div>
+                      <div className={`${styles.campo} ${styles.colSpan2}`}>
+                        <label>Bairro</label>
+                        <input type="text" placeholder="Ex: Centro" value={bairro} onChange={e => setBairro(e.target.value)} />
+                      </div>
+                      <div className={styles.campo}>
+                        <label>Cidade</label>
+                        <input type="text" placeholder="Ex: Pato Branco" value={cidade} onChange={e => setCidade(e.target.value)} />
+                      </div>
+                      <div className={styles.campo}>
+                        <label>Estado</label>
+                        <input type="text" placeholder="Ex: PR" maxLength={2} value={estado} onChange={e => setEstado(e.target.value.toUpperCase())} />
+                      </div>
                     </div>
                     <div className={styles.campo}>
-                      <label>Contato do tutor</label>
+                      <label>Contato do tutor (WhatsApp)</label>
                       <input
-                        type="text"
+                        type="tel"
                         placeholder="Ex: (46) 99999-0000"
                         value={contato}
                         onChange={e => setContato(e.target.value)}
