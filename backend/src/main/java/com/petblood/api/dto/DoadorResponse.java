@@ -13,6 +13,7 @@ public class DoadorResponse {
     private String tipoSanguineo;
     private String tutorNome;
     private String tutorTelefone;
+    private String tutorEndereco;
 
     public static DoadorResponse de(Pet pet) {
         DoadorResponse r = new DoadorResponse();
@@ -25,6 +26,7 @@ public class DoadorResponse {
         if (pet.getDono() != null) {
             r.setTutorNome(pet.getDono().getNome());
             r.setTutorTelefone(pet.getDono().getTelefone());
+            r.setTutorEndereco(pet.getDono().getEndereco());
         }
         return r;
     }

@@ -63,6 +63,9 @@ type Doador = {
   especie: string
   raca: string
   peso: string
+  tipoSanguineo: string
+  tipoLabel: string
+  tutorNome: string
   contato: string
   distanciaNum: number
   distancia: string
@@ -86,6 +89,20 @@ function mensagemEmergencia(doadorNome: string, tipo: string) {
 const SP_LAT = -23.5505
 const SP_LNG = -46.6333
 
+const TIPO_LABEL: Record<string, string> = {
+  DEA_1_1_POS: 'DEA 1.1+',
+  DEA_1_1_NEG: 'DEA 1.1-',
+  DEA_3: 'DEA 3',
+  DEA_4: 'DEA 4',
+  DEA_5: 'DEA 5',
+  DEA_7: 'DEA 7',
+  DAL: 'DAL',
+  DESCONHECIDO: 'Desconhecido',
+  TIPO_A: 'Tipo A',
+  TIPO_B: 'Tipo B',
+  TIPO_AB: 'Tipo AB',
+}
+
 type DoadorAPI = {
   id: number
   nome: string
@@ -95,24 +112,65 @@ type DoadorAPI = {
   tipoSanguineo: string | null
   tutorNome: string
   tutorTelefone: string | null
+  tutorEndereco: string | null
 }
 
-async function buscarDoadoresAPI(centro: [number, number], raio: number): Promise<Doador[]> {
+type DoadorComCoords = DoadorAPI & { lat: number; lng: number; dist: number }
+
+async function geocodificarComCache(endereco: string): Promise<[number, number] | null> {
+  try {
+    const resp = await fetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(endereco)}&format=json&limit=1`,
+      { headers: { 'Accept-Language': 'pt-BR' } }
+    )
+    const dados = await resp.json()
+    if (dados.length === 0) return null
+    return [parseFloat(dados[0].lat), parseFloat(dados[0].lon)]
+  } catch {
+    return null
+  }
+}
+
+async function buscarDoadoresAPI(centro: [number, number], _raio: number): Promise<Doador[]> {
   try {
     const { data } = await api.get<DoadorAPI[]>('/pets/doadores')
-    // Como os pets do banco não têm lat/lng, usamos a localização da clínica como referência
-    // e distribuímos os doadores em distância 0 (mesma cidade assumida)
-    return data.map(p => ({
+
+    // Geocodifica endereços com delay para respeitar Nominatim (1 req/s)
+    const comCoords: DoadorComCoords[] = []
+    for (let i = 0; i < data.length; i++) {
+      const p = data[i]
+      let lat = centro[0] + (Math.random() - 0.5) * 0.05
+      let lng = centro[1] + (Math.random() - 0.5) * 0.05
+      let dist = 0
+      let distLabel = 'Localização aproximada'
+
+      if (p.tutorEndereco) {
+        if (i > 0) await new Promise(r => setTimeout(r, 1100))
+        const coords = await geocodificarComCache(p.tutorEndereco)
+        if (coords) {
+          lat = coords[0]
+          lng = coords[1]
+          dist = distanciaKm(centro, coords)
+          distLabel = `${dist.toFixed(1)} km`
+        }
+      }
+      comCoords.push({ ...p, lat, lng, dist, tutorEndereco: p.tutorEndereco })
+    }
+
+    return comCoords.map(p => ({
       id: String(p.id),
       nome: p.nome,
       especie: p.especie,
       raca: p.raca ?? '',
       peso: p.peso ? `${p.peso} kg` : '-',
+      tipoSanguineo: p.tipoSanguineo ?? '',
+      tipoLabel: TIPO_LABEL[p.tipoSanguineo ?? ''] ?? p.tipoSanguineo ?? '-',
+      tutorNome: p.tutorNome,
       contato: p.tutorTelefone ?? '',
-      distanciaNum: 0,
-      distancia: 'Localização não informada',
-      lat: centro[0] + (Math.random() - 0.5) * 0.05,
-      lng: centro[1] + (Math.random() - 0.5) * 0.05,
+      distanciaNum: p.dist,
+      distancia: p.dist > 0 ? `${p.dist.toFixed(1)} km` : (p.tutorEndereco ? 'Localização não encontrada' : 'Localização não informada'),
+      lat: p.lat,
+      lng: p.lng,
       selecionado: false,
     }))
   } catch {
@@ -155,6 +213,17 @@ export default function BuscaEmergencia() {
 
   const selecionados = doadores.filter(d => d.selecionado)
 
+  const TIPO_SELECT_PARA_ENUM: Record<string, string[]> = {
+    'DEA 1.1+': ['DEA_1_1_POS'],
+    'DEA 1.1-': ['DEA_1_1_NEG'],
+    'DEA 3': ['DEA_3'],
+    'DEA 4': ['DEA_4'],
+    'DEA 7': ['DEA_7'],
+    'Tipo A': ['TIPO_A'],
+    'Tipo B': ['TIPO_B'],
+    'Tipo AB': ['TIPO_AB'],
+  }
+
   const doadoresFiltrados = doadores.filter(d => {
     const texto = filtro.toLowerCase()
     const bateTexto = !texto ||
@@ -162,7 +231,9 @@ export default function BuscaEmergencia() {
       d.raca.toLowerCase().includes(texto) ||
       d.contato.includes(texto)
     const bateEspecie = especie === 'Todos' || (especie === 'Canina' ? d.especie === 'CAO' : d.especie === 'GATO')
-    return bateTexto && bateEspecie
+    const bateTipo = !tipoSanguineo ||
+      (TIPO_SELECT_PARA_ENUM[tipoSanguineo] ?? []).includes(d.tipoSanguineo)
+    return bateTexto && bateEspecie && bateTipo
   })
 
   function toggleDoador(id: string) {
@@ -319,9 +390,11 @@ export default function BuscaEmergencia() {
                     })}
                   >
                     <Popup>
-                      <strong>{d.nome}</strong> — {d.raca}<br />
-                      Peso: {d.peso} · {d.distancia}<br />
-                      📞 {d.contato}
+                      <strong>{d.nome}</strong> — {d.raca || '-'}<br />
+                      Tipo: {d.tipoLabel} · Peso: {d.peso}<br />
+                      Tutor: {d.tutorNome}<br />
+                      📞 {d.contato || 'Sem contato'}<br />
+                      {d.distanciaNum > 0 ? `📍 ${d.distancia} da clínica` : ''}
                     </Popup>
                   </Marker>
                 ))}
@@ -352,7 +425,7 @@ export default function BuscaEmergencia() {
                   <button
                     className={styles.btnAlertar}
                     onClick={() => selecionados.forEach(d => {
-                      if (d.contato) abrirWhatsApp(d.contato, mensagemEmergencia(d.nome, tipoSanguineo))
+                      if (d.contato) abrirWhatsApp(d.contato, mensagemEmergencia(d.nome, d.tipoLabel || tipoSanguineo))
                     })}
                   >
                     <MessageCircle size={16} /> Alertar via WhatsApp ({selecionados.length})
@@ -367,8 +440,8 @@ export default function BuscaEmergencia() {
               </div>
               <span>DOADOR</span>
               <span>ESPÉCIE / RAÇA</span>
-              <span>PESO</span>
-              <span>CONTATO</span>
+              <span>PESO / TIPO SANG.</span>
+              <span>TUTOR / CONTATO</span>
               <span>DISTÂNCIA</span>
               <span>AÇÕES</span>
             </div>
@@ -395,15 +468,15 @@ export default function BuscaEmergencia() {
                     <span>{d.raca}</span>
                   </div>
                 </div>
-                <span className={styles.celula}>{d.especie === 'CAO' ? 'Canino' : 'Felino'} / {d.raca}</span>
-                <span className={styles.celula}>{d.peso}</span>
-                <span className={styles.celula}>{d.contato}</span>
+                <span className={styles.celula}>{d.especie === 'CAO' ? 'Canino' : 'Felino'} / {d.raca || '-'}</span>
+                <span className={styles.celula}>{d.peso}<br /><small style={{color:'#888'}}>{d.tipoLabel}</small></span>
+                <span className={styles.celula}>{d.tutorNome}<br /><small>{d.contato || 'Sem contato'}</small></span>
                 <span className={`${styles.celula} ${styles.distancia}`}>{d.distancia}</span>
                 <button
                   className={styles.btnWhatsapp}
                   title={d.contato ? `Contatar via WhatsApp: ${d.contato}` : 'Sem contato cadastrado'}
                   disabled={!d.contato}
-                  onClick={() => d.contato && abrirWhatsApp(d.contato, mensagemEmergencia(d.nome, tipoSanguineo))}
+                  onClick={() => d.contato && abrirWhatsApp(d.contato, mensagemEmergencia(d.nome, d.tipoLabel || tipoSanguineo))}
                 >
                   <MessageCircle size={16} />
                 </button>

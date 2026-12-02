@@ -39,6 +39,7 @@ public class Usuario {
     private String telefone;
     private String cpfCnpj;
     private String crmv;
+    private String endereco;
 
     @Column(updatable = false)
     private LocalDateTime criadoEm = LocalDateTime.now();

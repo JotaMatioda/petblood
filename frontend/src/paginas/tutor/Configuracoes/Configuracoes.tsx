@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import Sidebar from '../../../componentes/Sidebar/Sidebar.tsx'
 import { getUsuario } from '../../../servicos/auth.ts'
+import api from '../../../servicos/api.ts'
 
 const abas = [
   { id: 'perfil', label: 'Perfil', icone: <User size={17} /> },
@@ -79,9 +80,12 @@ function PainelPerfil() {
     reader.readAsDataURL(file)
   }
 
-  function salvar() {
+  async function salvar() {
     localStorage.setItem('petblood_tutor_telefone', telefone)
     localStorage.setItem('petblood_tutor_profissao', profissao)
+    try {
+      await api.put('/usuarios/perfil', { telefone })
+    } catch { /* ignora erros de rede silenciosamente */ }
     setSalvo(true)
     setTimeout(() => setSalvo(false), 2500)
   }
@@ -143,7 +147,7 @@ function PainelEndereco() {
   const [complemento, setComplemento] = useState(localStorage.getItem('petblood_tutor_complemento') ?? '')
   const [salvo, setSalvo] = useState(false)
 
-  function salvar() {
+  async function salvar() {
     localStorage.setItem('petblood_tutor_cep', cep)
     localStorage.setItem('petblood_tutor_estado', estado)
     localStorage.setItem('petblood_tutor_cidade', cidade)
@@ -151,6 +155,11 @@ function PainelEndereco() {
     localStorage.setItem('petblood_tutor_rua', rua)
     localStorage.setItem('petblood_tutor_numero', numero)
     localStorage.setItem('petblood_tutor_complemento', complemento)
+    const partes = [rua, numero, bairro, cidade, estado, cep].filter(Boolean)
+    const endereco = partes.join(', ')
+    try {
+      await api.put('/usuarios/perfil', { endereco })
+    } catch { /* ignora erros de rede silenciosamente */ }
     setSalvo(true)
     setTimeout(() => setSalvo(false), 2500)
   }
